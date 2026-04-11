@@ -1,28 +1,58 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>OAuth Demo</title>
+  <title>OAuth2 + JWT Demo</title>
 </head>
 <body>
 
-  <h1>Google OAuth Demo</h1>
+  <h1>🚀 OAuth2 + JWT Full Demo</h1>
 
   <button onclick="login()">Login with Google</button>
+  <button onclick="getProfile()">Get Profile</button>
 
-  <h2 id="user"></h2>
+  <h3>Status:</h3>
+  <pre id="output">Not logged in</pre>
 
   <script>
+    // 🔐 Step 1: Redirect to backend
     function login() {
-      window.location.href = "http://localhost:3000/auth/google";
+      window.location.href = "http://3.236.101.104:3000/auth/google";
     }
 
-    // After redirect, show user info
+    // 🔁 Step 2: Handle JWT from backend
     const params = new URLSearchParams(window.location.search);
-    const user = params.get('user');
+    const token = params.get("token");
 
-    if (user) {
-      const data = JSON.parse(user);
-      document.getElementById('user').innerText = "Hello " + data.email;
+    if (token) {
+      localStorage.setItem("token", token);
+      document.getElementById("output").innerText =
+        "✅ Login successful!\nJWT stored.";
+    }
+
+    // 🔐 Step 3: Call protected API
+    function getProfile() {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        document.getElementById("output").innerText =
+          "❌ Please login first!";
+        return;
+      }
+
+      fetch("http://3.236.101.104:3000/profile", {
+        headers: {
+          "Authorization": "Bearer " + token
+        }
+      })
+      .then(res => res.json())
+      .then(data => {
+        document.getElementById("output").innerText =
+          "✅ Protected Data:\n\n" + JSON.stringify(data, null, 2);
+      })
+      .catch(err => {
+        document.getElementById("output").innerText =
+          "❌ Error: " + err.message;
+      });
     }
   </script>
 

@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const axios = require('axios');
 const cors = require('cors');
+const jwt = require('jsonwebtoken');
 
 const app = express();
 app.use(cors());
@@ -20,6 +21,10 @@ app.get('/auth/google', (req, res) => {
 // Step 2: Callback
 app.get('/callback', async (req, res) => {
   const code = req.query.code;
+
+  if (!code) {
+    return res.send("❌ Missing code");
+  }
 
   try {
     const tokenRes = await axios.post(
@@ -44,12 +49,46 @@ app.get('/callback', async (req, res) => {
       }
     );
 
-    // Send user data to frontend
-    res.redirect(`${process.env.FRONTEND_URL}?user=${encodeURIComponent(JSON.stringify(userRes.data))}`);
+    const user = userRes.data;
+
+    const token = jwt.sign(
+      {
+        email: user.email,
+        name: user.name
+      },
+      "mysecretkey",
+      { expiresIn: "1h" }
+    );
+
+    res.redirect(`http://3.236.101.104?token=${token}`);
 
   } catch (err) {
+    console.error(err.response?.data || err.message);
     res.send('Login failed');
   }
 });
 
-app.listen(3000, () => console.log('Backend running on http://localhost:3000'));
+// Protected route
+function verifyToken(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (!token) return res.sendStatus(401);
+
+  jwt.verify(token, "mysecretkey", (err, user) => {
+    if (err) return res.sendStatus(403);
+    req.user = user;
+    next();
+  });
+}
+
+app.get('/profile', verifyToken, (req, res) => {
+  res.json({
+    message: "Protected data",
+    user: req.user
+  });
+});
+
+app.listen(3000, () => {
+  console.log("🚀 Backend running on http://localhost:3000");
+});
